@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wagon R • DriveOS Infotainment</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background-color: #0e1014;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Left Tesla-Style Telemetry Sidebar */
+    .left-panel {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 290px;
+      height: 100%;
+      z-index: 10;
+      background: linear-gradient(90deg, rgba(13, 15, 20, 0.94) 65%, rgba(13, 15, 20, 0) 100%);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    /* Top Status Bar inside Left Panel */
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #a1a1aa;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 14px;
+    }
+
+    .conn-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #34d399;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    /* Speedometer */
+    .speed-block {
+      margin-top: 24px;
+    }
+
+    .speed-val {
+      font-size: 72px;
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    .speed-unit {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      color: #71717a;
+      margin-top: 6px;
+    }
+
+    /* Drive Modes */
+    .drive-modes {
+      display: flex;
+      gap: 18px;
+      margin-top: 24px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #52525b;
+    }
+
+    .drive-modes span {
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .drive-modes span.active {
+      color: #ffffff;
+    }
+
+    .drive-modes span.active-auto {
+      color: #3b82f6;
+      text-shadow: 0 0 12px rgba(59, 130, 246, 0.6);
+    }
+
+    /* Sensor Numeric Readouts */
+    .sensor-grid {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .sensor-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .sensor-label {
+      font-size: 11px;
+      color: #71717a;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .sensor-dist {
+      font-size: 18px;
+      font-weight: 600;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Battery Footer */
+    .battery-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .battery-bar {
+      width: 42px;
+      height: 18px;
+      border: 1.5px solid #a1a1aa;
+      border-radius: 4px;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+    }
+
+    .battery-fill {
+      height: 100%;
+      width: 84%;
+      background: #10b981;
+      border-radius: 2px;
+    }
+
+    /* Top Center FSD Status Pill */
+    .fsd-pill {
+      position: absolute;
+      top: 24px;
+      left: 55%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(20, 22, 28, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      padding: 10px 22px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .steering-icon {
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid #3b82f6;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+
+    /* Bottom Floating Action Dock */
+    .bottom-dock {
+      position: absolute;
+      bottom: 24px;
+      left: 55%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: rgba(20, 22, 28, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      padding: 10px 18px;
+      border-radius: 18px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .dock-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: none;
+      color: #e4e4e7;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      min-height: 44px;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .dock-btn.active {
+      background: #2563eb;
+      color: white;
+    }
+
+    .model-load-input { display: none; }
+    .model-load-btn {
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #dbeafe;
+      padding: 11px 16px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+      min-height: 42px;
+    }
+    .model-load-btn:hover {
+      background: rgba(59, 130, 246, 0.34);
+    }
+    .estop-btn {
+      background: #dc2626;
+      color: white;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(220, 38, 38, 0.4);
+      white-space: nowrap;
+      min-height: 44px;
+    }
+
+    .estop-btn:hover {
+      background: #ef4444;
+    }
+
+    .settings-camera-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .settings-camera-bar button {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f4f4f5;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      min-width: 44px;
+      min-height: 42px;
+      transition: all 0.15s;
+    }
+    .settings-camera-bar button:hover:not(:disabled) {
+      background: rgba(59, 130, 246, 0.24);
+    }
+    .settings-camera-bar button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .settings-camera-bar button.locked {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.48);
+      color: #fbbf24;
+    }
+    .settings-camera-bar button.active-free {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #6ee7b7;
+    }
+
+    .model-loading {
+      position: absolute;
+      left: 55%;
+      top: 84px;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 18px;
+      border-radius: 999px;
+      background: rgba(18, 20, 26, 0.9);
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      backdrop-filter: blur(12px);
+      color: #e5e7eb;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+    .model-loading.show { display: flex; }
+    .loading-orb {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #60a5fa;
+      box-shadow: 0 0 18px #3b82f6;
+      animation: loadPulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes loadPulse {
+      from { transform: scale(0.65); opacity: 0.55; }
+      to { transform: scale(1.25); opacity: 1; }
+    }
+
+    .settings-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4f4f5;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 44px;
+    }
+    .settings-btn:hover {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.5);
+    }
+
+    .settings-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.35);
+      display: none;
+      align-items: stretch;
+      justify-content: flex-start;
+      padding: 16px;
+    }
+    .settings-overlay.open { display: flex; }
+    .settings-panel {
+      width: 440px;
+      max-width: calc(100vw - 32px);
+      height: 100%;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: rgba(16, 18, 24, 0.96);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      box-shadow: 16px 0 60px rgba(0, 0, 0, 0.72);
+      padding: 20px;
+      color: #f4f4f5;
+      animation: drawerSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes drawerSlideIn {
+      from { transform: translateX(-28px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .settings-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .settings-head h2 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .settings-close {
+      border: 0;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border-radius: 10px;
+      width: 36px;
+      height: 36px;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .settings-section {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 15px 0 4px;
+      margin-top: 8px;
+    }
+    .settings-section h3 {
+      font-size: 11px;
+      color: #60a5fa;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .light-group-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .light-card {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .light-card h4 {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .light-dot-front {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #93c5fd;
+      box-shadow: 0 0 8px #60a5fa;
+    }
+    .light-dot-rear {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f87171;
+      box-shadow: 0 0 8px #ef4444;
+    }
+    .setting-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0;
+      font-size: 12px;
+      color: #d4d4d8;
+    }
+    .setting-row output {
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .setting-row input[type=range] {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: #3b82f6;
+      margin-top: -2px;
+    }
+    .setting-checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .setting-checks label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #d4d4d8;
+      cursor: pointer;
+    }
+    .setting-checks input {
+      accent-color: #3b82f6;
+      width: 16px;
+      height: 16px;
+    }
+    .settings-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      padding-top: 16px;
+      margin-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .settings-actions button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 650;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .settings-actions .secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e4e4e7;
+    }
+    .nav-search-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .nav-search-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+    .nav-search-input:focus {
+      border-color: #60a5fa;
+    }
+    .nav-status-badge {
+      font-size: 11px;
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-top: 6px;
+    }
+    .settings-hint{
+      font-size: 11px;
+      color: #8b8d98;
+      line-height: 1.5;
+      margin-top: 7px;
+    }
+
+    /* Compact Live Navigation Mini-Map Card */
+    .nav-card {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 256px;
+      z-index: 10;
+      background: rgba(16, 18, 24, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .nav-card.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-10px);
+    }
+    .nav-turn-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+    .nav-turn-arrow {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .nav-turn-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .nav-turn-dist {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+    .nav-turn-street {
+      font-size: 11px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .nav-map-box {
+      position: relative;
+      width: 100%;
+      height: 124px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #141923;
+    }
+    #nav-minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .nav-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 9px;
+      font-size: 11px;
+      color: #a1a1aa;
+    }
+    .nav-eta {
+      color: #34d399;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .nav-gmaps-btn {
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      color: #dbeafe;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-gmaps-btn:hover {
+      background: rgba(59, 130, 246, 0.36);
+    }
+
+    @media (max-width: 780px) {
+      .model-loading { left: 50%; top: 96px; }
+      .settings-panel { padding: 17px; }
+      .light-group-grid { grid-template-columns: 1fr; }
+      .bottom-dock { left: 50%; bottom: 12px; max-width: 96vw; overflow-x: auto; }
+      .left-panel { width: 220px; padding: 18px 14px; }
+      .fsd-pill { left: 56%; top: 12px; padding: 8px 16px; font-size: 12px; }
+      .nav-card { width: 205px; right: 12px; top: 64px; padding: 9px; }
+      .nav-map-box { height: 92px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top FSD Status Pill -->
+  <div class="fsd-pill">
+    <div class="steering-icon" id="fsd-ring"></div>
+    <span id="status-text">Wagon R • Real GPS & Route Mode</span>
+  </div>
+
+  <!-- Top-Right Live Navigation Mini-Map Card -->
+  <aside class="nav-card" id="nav-card" aria-label="Navigation preview">
+    <div class="nav-turn-header">
+      <div class="nav-turn-arrow" id="nav-arrow">↑</div>
+      <div class="nav-turn-info">
+        <div class="nav-turn-dist" id="nav-dist">GPS Standby</div>
+        <div class="nav-turn-street" id="nav-street">Enable GPS & set map route</div>
+      </div>
+    </div>
+    <div class="nav-map-box">
+      <canvas id="nav-minimap-canvas"></canvas>
+    </div>
+    <div class="nav-footer">
+      <span><span class="nav-eta" id="nav-eta">REAL GPS</span> • <span id="nav-rem-km">0.0 km</span></span>
+      <div style="display:flex;gap:5px;">
+        <button class="nav-gmaps-btn" onclick="openNavPlanner()">Navigate</button>
+        <button class="nav-gmaps-btn" onclick="openGoogleMaps()">Maps ↗</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="model-loading" id="model-loading">
+    <span class="loading-orb"></span>
+    <span id="model-loading-text">Preparing 3D vehicle…</span>
+  </div>
+
+  <!-- Left Vehicle Telemetry HUD -->
+  <div class="left-panel">
+    <div>
+      <div class="status-header">
+        <div class="conn-badge">
+          <div class="dot" id="conn-dot"></div>
+          <span id="conn-text">REAL GPS</span>
+        </div>
+        <span id="clock">12:00 PM</span>
+      </div>
+
+      <div class="speed-block">
+        <div class="speed-val" id="speed-val">0.0</div>
+        <div class="speed-unit">METERS / SEC</div>
+      </div>
+
+      <div class="drive-modes pointer-auto">
+        <span id="mode-P" onclick="setMode('PARK')">P</span>
+        <span id="mode-M" onclick="setMode('MANUAL')">MAN</span>
+        <span id="mode-A" class="active-auto" onclick="setMode('AUTO')">AUTO</span>
+        <span id="mode-R" onclick="setMode('RTH')">RTH</span>
+      </div>
+
+      <div class="sensor-grid">
+        <div class="sensor-card">
+          <div class="sensor-label">GPS Heading</div>
+          <div class="sensor-dist" id="dist-front">0°</div>
+        </div>
+        <div class="sensor-card">
+          <div class="sensor-label">Turn Angle</div>
+          <div class="sensor-dist" id="dist-rear">0°</div>
+        </div>
+        <div class="sensor-card">
+          <div class="sensor-label">GPS Fix</div>
+          <div class="sensor-dist" id="dist-left">WAIT</div>
+        </div>
+        <div class="sensor-card">
+          <div class="sensor-label">Route Step</div>
+          <div class="sensor-dist" id="dist-right">0/0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="battery-box">
+      <div>
+        <div style="font-size: 11px; color: #71717a;">BATTERY</div>
+        <div style="font-size: 16px; font-weight: 700;" id="batt-text">84% • 12.4V</div>
+      </div>
+      <div class="battery-bar">
+        <div class="battery-fill" id="batt-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Control Dock -->
+  <div class="bottom-dock">
+    <button class="dock-btn" onclick="resetCamera()">Reset View</button>
+    <button class="dock-btn active" id="lights-btn" onclick="toggleHeadlights()">Headlights</button>
+    <button class="settings-btn" onclick="openSettings()">⚙ Settings</button>
+    <button class="estop-btn" onclick="triggerEstop()">E-STOP</button>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="settings-overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-label="Vehicle settings">
+      <div class="settings-head">
+        <h2>Vehicle & Display Settings</h2>
+        <button class="settings-close" onclick="closeSettings()" aria-label="Close settings">×</button>
+      </div>
+
+      <div class="settings-section">
+        <h3>Real GPS & Original Map Route Turns</h3>
+        <div class="nav-search-box">
+          <input type="text" id="nav-dest-input" class="nav-search-input" placeholder="Search destination (e.g. Airport, Mall, MG Road)…" onkeydown="if(event.key==='Enter')searchAndRoute()">
+          <button class="model-load-btn" onclick="searchAndRoute()">Go</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="dock-btn active" onclick="useLiveGPS()">📍 Start Live GPS</button>
+          <button class="dock-btn" onclick="openGoogleMaps()">↗ Open in Google Maps</button>
+        </div>
+        <div class="nav-status-badge" id="nav-status-badge">Simulation STOPPED • Enable Live GPS and search a destination to follow real road turns</div>
+      </div>
+
+      <div class="settings-section">
+        <h3>3D vehicle model & real test</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button class="model-load-btn" onclick="document.getElementById('settings-model-file').click()">＋ Choose Wagon R GLB</button>
+          <button class="dock-btn" id="sim-btn" onclick="toggleSim()">Simulation: OFF</button>
+          <button class="dock-btn" onclick="replayOpeningAnimation()">▶ Replay Intro</button>
+        </div>
+        <input id="settings-model-file" class="model-load-input" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json">
+        <div class="settings-hint">Simulation is off. Car moves and turns strictly from real GPS coordinates and original map route turn angles.</div>
+        <div class="setting-row"><label for="car-scale">Vehicle size</label><output id="car-scale-val">100%</output><input id="car-scale" type="range" min="60" max="150" value="100" step="1"></div>
+        <div class="setting-row"><label for="car-rotation">Vehicle yaw offset</label><output id="car-rotation-val">0°</output><input id="car-rotation" type="range" min="-180" max="180" value="0" step="1"></div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Front & rear light adjustment</h3>
+        <div class="light-group-grid">
+          <div class="light-card">
+            <h4><span class="light-dot-front"></span> Front Headlights (+Z)</h4>
+            <div class="setting-row"><label for="front-light-height">Height</label><output id="front-light-height-val">0.68 m</output><input id="front-light-height" type="range" min="0.20" max="1.45" value="0.68" step="0.01"></div>
+            <div class="setting-row"><label for="front-light-width">Width & spread</label><output id="front-light-width-val">100%</output><input id="front-light-width" type="range" min="50" max="185" value="100" step="1"></div>
+            <div class="setting-row"><label for="front-light-length">Beam reach</label><output id="front-light-length-val">2.4 m</output><input id="front-light-length" type="range" min="0.6" max="5.5" value="2.4" step="0.1"></div>
+            <div class="setting-row"><label for="front-light-pitch">Pitch / angle</label><output id="front-light-pitch-val">-6°</output><input id="front-light-pitch" type="range" min="-25" max="20" value="-6" step="1"></div>
+          </div>
+          <div class="light-card">
+            <h4><span class="light-dot-rear"></span> Rear Taillights (−Z)</h4>
+            <div class="setting-row"><label for="rear-light-height">Height</label><output id="rear-light-height-val">0.76 m</output><input id="rear-light-height" type="range" min="0.20" max="1.45" value="0.76" step="0.01"></div>
+            <div class="setting-row"><label for="rear-light-width">Width & spread</label><output id="rear-light-width-val">100%</output><input id="rear-light-width" type="range" min="50" max="185" value="100" step="1"></div>
+            <div class="setting-row"><label for="rear-light-length">Beam reach</label><output id="rear-light-length-val">1.6 m</output><input id="rear-light-length" type="range" min="0.4" max="4.5" value="1.6" step="0.1"></div>
+            <div class="setting-row"><label for="rear-light-pitch">Pitch / angle</label><output id="rear-light-pitch-val">-4°</output><input id="rear-light-pitch" type="range" min="-25" max="20" value="-4" step="1"></div>
+          </div>
+        </div>
+        <div class="settings-hint">Independently tune height, lateral spacing/cone spread, beam length, and vertical pitch for front headlights and rear taillights.</div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Camera controls</h3>
+        <div class="settings-camera-bar" aria-label="3D view controls">
+          <button id="zoom-out-btn" onclick="zoomView(-0.8)" title="Zoom out">−</button>
+          <button id="zoom-in-btn" onclick="zoomView(0.8)" title="Zoom in">＋</button>
+          <button id="zoom-lock-btn" class="locked" onclick="toggleZoomLock()" title="Lock or unlock camera zoom">🔒 Zoom: LOCKED</button>
+          <button id="rotation-lock-btn" class="active-free" onclick="toggleRotationLock()" title="Allow or lock 360° camera rotation">⟳ 360° Rotate: ON</button>
+        </div>
+        <div class="setting-row"><label for="cam-zoom">Zoom / distance</label><output id="cam-zoom-val">5.8</output><input id="cam-zoom" type="range" min="3" max="18" value="5.8" step="0.1"></div>
+        <div class="setting-row"><label for="cam-angle">Horizontal angle</label><output id="cam-angle-val">35°</output><input id="cam-angle" type="range" min="-180" max="180" value="35" step="1"></div>
+        <div class="setting-row"><label for="cam-height">Vertical angle</label><output id="cam-height-val">20°</output><input id="cam-height" type="range" min="5" max="80" value="20" step="1"></div>
+        <div class="settings-hint">Drag anywhere on the home screen to orbit 360° around the Wagon R. Zoom lock and rotation lock are managed here.</div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Turn & route thresholds</h3>
+        <div class="setting-row"><label for="sensor-range">Turn lookahead range</label><output id="sensor-range-val">250 m</output><input id="sensor-range" type="range" min="50" max="600" value="250" step="10"></div>
+        <div class="setting-row"><label for="sensor-warning">Turn alert distance</label><output id="sensor-warning-val">120 m</output><input id="sensor-warning" type="range" min="20" max="300" value="120" step="10"></div>
+        <div class="setting-row"><label for="sensor-danger">Immediate turn zone</label><output id="sensor-danger-val">40 m</output><input id="sensor-danger" type="range" min="10" max="150" value="40" step="5"></div>
+      </div>
+
+      <div class="settings-section">
+        <h3>Display & studio customisation</h3>
+        <div class="setting-checks">
+          <label><input type="checkbox" id="show-road" checked> 3D Road & Nav Lane</label>
+          <label><input type="checkbox" id="show-nav-map" checked> Mini-Map Card</label>
+          <label><input type="checkbox" id="show-grid" checked> Ground grid</label>
+          <label><input type="checkbox" id="show-path" checked> Rear trajectory</label>
+          <label><input type="checkbox" id="show-sensors" checked> Turn arcs</label>
+          <label><input type="checkbox" id="show-lights" checked> Headlight beams</label>
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button class="secondary" onclick="resetSettings()">Reset settings</button>
+        <button onclick="closeSettings()">Done</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Three.js, OrbitControls & GLTFLoader from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+  <script>
+    // ==========================================
+    // 1. STATE & REAL GPS / ROUTE TELEMETRY
+    // ==========================================
+    let simActive = false;
+    let headlightsOn = true;
+    let zoomLocked = true;
+    let rotationLocked = false;
+
+    const roverState = {
+      speed: 0.0,
+      steering: 0.0,
+      headingDeg: 0.0,
+      turnAngleDeg: 0.0,
+      mode: 'AUTO',
+      battery: 84,
+      voltage: 12.4,
+      sensors: {
+        front: 0,
+        rear: 0,
+        left: 0,
+        right: 0
+      }
+    };
+
+    const lightConfig = {
+      frontHeight: 0.68,
+      frontWidth: 1.0,
+      frontLength: 2.4,
+      frontPitch: -6,
+      rearHeight: 0.76,
+      rearWidth: 1.0,
+      rearLength: 1.6,
+      rearPitch: -4
+    };
+
+    // ==========================================
+    // 2. THREE.JS SCENE, PBR & STUDIO LIGHTING
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f1116);
+    scene.fog = new THREE.FogExp2(0x0f1116, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 120);
+    camera.position.set(3.4, 2.0, 4.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.78;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    function createStudioEnvironment(renderer) {
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x090b10);
+
+      const panelGeo = new THREE.PlaneGeometry(12, 2.0);
+      const topStrip1 = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide }));
+      topStrip1.position.set(0, 8.5, 3.2);
+      topStrip1.rotation.x = Math.PI / 2;
+      envScene.add(topStrip1);
+
+      const topStrip2 = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ color: 0x475569, side: THREE.DoubleSide }));
+      topStrip2.position.set(0, 8.5, -3.5);
+      topStrip2.rotation.x = Math.PI / 2;
+      envScene.add(topStrip2);
+
+      const sideGeo = new THREE.PlaneGeometry(16, 1.2);
+      const leftStrip = new THREE.Mesh(sideGeo, new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide }));
+      leftStrip.position.set(-9.5, 2.4, 0);
+      leftStrip.rotation.y = Math.PI / 2;
+      envScene.add(leftStrip);
+
+      const rightStrip = new THREE.Mesh(sideGeo, new THREE.MeshBasicMaterial({ color: 0x475569, side: THREE.DoubleSide }));
+      rightStrip.position.set(9.5, 2.4, 0);
+      rightStrip.rotation.y = -Math.PI / 2;
+      envScene.add(rightStrip);
+
+      const floorBounce = new THREE.Mesh(
+        new THREE.PlaneGeometry(30, 30),
+        new THREE.MeshBasicMaterial({ color: 0x0d0f14, side: THREE.DoubleSide })
+      );
+      floorBounce.position.y = -2;
+      floorBounce.rotation.x = -Math.PI / 2;
+      envScene.add(floorBounce);
+
+      const envRT = pmremGenerator.fromScene(envScene, 0.04);
+      pmremGenerator.dispose();
+      return envRT.texture;
+    }
+
+    scene.environment = createStudioEnvironment(renderer);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    let fittedDefaultCameraPosition = new THREE.Vector3(3.4, 2.0, 4.8);
+    let fittedDefaultTarget = new THREE.Vector3(0, 0.72, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enableRotate = true;
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    controls.maxPolarAngle = Math.PI / 2.08;
+    controls.minPolarAngle = 0.12;
+    controls.minDistance = 2.4;
+    controls.maxDistance = 18;
+    controls.target.set(0, 0.72, 0);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xcbd5e1, 0x111318, 0.28);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfffbeb, 0.62);
+    keyLight.position.set(5.5, 9.5, 6.0);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 28;
+    const d = 4.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.32);
+    rimLight.position.set(-6.0, 5.0, -6.5);
+    scene.add(rimLight);
+
+    function createAsphaltTextures() {
+      const size = 512;
+      const diffCanvas = document.createElement('canvas');
+      diffCanvas.width = size;
+      diffCanvas.height = size;
+      const dCtx = diffCanvas.getContext('2d');
+
+      dCtx.fillStyle = '#14171f';
+      dCtx.fillRect(0, 0, size, size);
+
+      const imgData = dCtx.getImageData(0, 0, size, size);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const grain = (Math.random() - 0.5) * 18;
+        data[i] = Math.max(10, Math.min(42, 20 + grain));
+        data[i + 1] = Math.max(12, Math.min(46, 23 + grain));
+        data[i + 2] = Math.max(16, Math.min(54, 30 + grain));
+        data[i + 3] = 255;
+      }
+      dCtx.putImageData(imgData, 0, 0);
+
+      dCtx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+      dCtx.lineWidth = 2;
+      dCtx.strokeRect(1, 1, size - 2, size - 2);
+
+      const diffTex = new THREE.CanvasTexture(diffCanvas);
+      diffTex.wrapS = THREE.RepeatWrapping;
+      diffTex.wrapT = THREE.RepeatWrapping;
+      diffTex.repeat.set(16, 16);
+      diffTex.encoding = THREE.sRGBEncoding;
+
+      return { diffTex };
+    }
+
+    const floorTex = createAsphaltTextures();
+    const floorPlane = new THREE.Mesh(
+      new THREE.CircleGeometry(28, 64),
+      new THREE.MeshStandardMaterial({
+        map: floorTex.diffTex,
+        roughness: 0.78,
+        metalness: 0.12,
+        envMapIntensity: 0.35
+      })
+    );
+    floorPlane.rotation.x = -Math.PI / 2;
+    floorPlane.position.y = -0.002;
+    floorPlane.receiveShadow = true;
+    scene.add(floorPlane);
+
+    const gridHelper = new THREE.GridHelper(36, 36, 0x2c3342, 0x1b1f29);
+    gridHelper.position.y = 0.002;
+    scene.add(gridHelper);
+
+    // ==========================================
+    // 2B. 3D REAL-ROAD RIBBON & REAL GPS / OSRM ROUTE TURN ENGINE
+    // ==========================================
+    function createRoadSurfaceTexture() {
+      const w = 512;
+      const h = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#1b1f29';
+      ctx.fillRect(0, 0, w, h);
+
+      const img = ctx.getImageData(0, 0, w, h);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (Math.random() - 0.5) * 14;
+        img.data[i] = Math.max(16, Math.min(44, 27 + n));
+        img.data[i + 1] = Math.max(18, Math.min(48, 31 + n));
+        img.data[i + 2] = Math.max(24, Math.min(58, 41 + n));
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
+      ctx.fillRect(20, 0, 8, h);
+      ctx.fillRect(w - 28, 0, 8, h);
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
+      ctx.fillRect(w / 2 - 6, 0, 4, h);
+      ctx.fillRect(w / 2 + 2, 0, 4, h);
+
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+      const laneLeftX = w * 0.26;
+      const laneRightX = w * 0.74;
+      for (let y = 16; y < h; y += 64) {
+        ctx.fillRect(laneLeftX - 3, y, 6, 34);
+        ctx.fillRect(laneRightX - 3, y, 6, 34);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 9);
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const roadGroup = new THREE.Group();
+    scene.add(roadGroup);
+
+    const roadTex = createRoadSurfaceTexture();
+    const roadSegsZ = 44;
+    const roadGeo = new THREE.PlaneGeometry(7.6, 56, 8, roadSegsZ);
+    roadGeo.rotateX(-Math.PI / 2);
+    roadGeo.translate(-1.35, 0.004, 16);
+    const roadBasePositions = Float32Array.from(roadGeo.attributes.position.array);
+
+    const roadMesh = new THREE.Mesh(
+      roadGeo,
+      new THREE.MeshStandardMaterial({
+        map: roadTex,
+        roughness: 0.85,
+        metalness: 0.08,
+        envMapIntensity: 0.25
+      })
+    );
+    roadMesh.receiveShadow = true;
+    roadGroup.add(roadMesh);
+
+    // Navigation lane ribbon texture with chevrons pointing in the forward motion direction (+Z)
+    function createNavRouteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, 'rgba(59, 130, 246, 0.0)');
+      grad.addColorStop(0.3, 'rgba(37, 99, 235, 0.36)');
+      grad.addColorStop(1.0, 'rgba(59, 130, 246, 0.46)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(14, 0, 100, 256);
+
+      ctx.fillStyle = 'rgba(96, 165, 250, 0.82)';
+      ctx.fillRect(12, 0, 5, 256);
+      ctx.fillRect(111, 0, 5, 256);
+
+      // Forward-pointing navigation chevron arrows
+      ctx.strokeStyle = 'rgba(219, 234, 254, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      for (let y = 32; y < 256; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(42, y - 4);
+        ctx.lineTo(64, y + 14);
+        ctx.lineTo(86, y - 4);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 5);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const navRouteTex = createNavRouteTexture();
+    const navRouteGeo = new THREE.PlaneGeometry(1.42, 34, 6, 38);
+    navRouteGeo.rotateX(-Math.PI / 2);
+    navRouteGeo.translate(0, 0.009, 18.6);
+    const navBasePositions = Float32Array.from(navRouteGeo.attributes.position.array);
+
+    const navRouteMesh = new THREE.Mesh(
+      navRouteGeo,
+      new THREE.MeshBasicMaterial({
+        map: navRouteTex,
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    roadGroup.add(navRouteMesh);
+
+    // Real GPS & OSRM Turn-by-Turn Navigation State
+    const navState = {
+      activeRoute: false,
+      userLat: null,
+      userLon: null,
+      prevLat: null,
+      prevLon: null,
+      gpsHeadingDeg: null,
+      destLat: null,
+      destLon: null,
+      destName: '',
+      coords: [],
+      steps: [],
+      currentStepIdx: 0,
+      stepDistMeters: 0,
+      totalDistMeters: 0,
+      totalDurationSec: 0,
+      turnAngleRad: 0,
+      roadCurveBias: 0,
+      gpsWatchId: null,
+      gpsFixAcquired: false
+    };
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function bearingDeg(lat1, lon1, lat2, lon2) {
+      const φ1 = lat1 * Math.PI / 180;
+      const φ2 = lat2 * Math.PI / 180;
+      const Δλ = (lon2 - lon1) * Math.PI / 180;
+      const y = Math.sin(Δλ) * Math.cos(φ2);
+      const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function shortestAngleDeltaDeg(fromDeg, toDeg) {
+      let d = ((toDeg - fromDeg + 540) % 360) - 180;
+      return d;
+    }
+
+    function maneuverToArrow(type, modifier, angleDeg) {
+      if (type === 'arrive') return '🏁';
+      if (typeof angleDeg === 'number' && Math.abs(angleDeg) > 8) {
+        if (angleDeg > 22) return '↱';
+        if (angleDeg > 8) return '↗';
+        if (angleDeg < -22) return '↰';
+        if (angleDeg < -8) return '↖';
+      }
+      const mod = (modifier || '').toLowerCase();
+      if (mod.includes('right')) return '↱';
+      if (mod.includes('left')) return '↰';
+      if (mod.includes('uturn')) return '↺';
+      return '↑';
+    }
+
+    // Corrected original turn angle calculation (+ is Right turn, - is Left turn)
+    function computeOriginalRouteTurnDeg() {
+      if (!navState.activeRoute || navState.coords.length < 3) return 0;
+
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < navState.coords.length; i++) {
+        const [lon, lat] = navState.coords[i];
+        const d = haversineMeters(navState.userLat, navState.userLon, lat, lon);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+
+      if (bestIdx > 1) {
+        navState.coords.splice(0, bestIdx - 1);
+      }
+
+      const i0 = 0;
+      const i1 = Math.min(1, navState.coords.length - 1);
+      const i2 = Math.min(2, navState.coords.length - 1);
+      if (i0 === i1 || i1 === i2) return 0;
+
+      const b1 = bearingDeg(
+        navState.coords[i0][1], navState.coords[i0][0],
+        navState.coords[i1][1], navState.coords[i1][0]
+      );
+      const b2 = bearingDeg(
+        navState.coords[i1][1], navState.coords[i1][0],
+        navState.coords[i2][1], navState.coords[i2][0]
+      );
+
+      let turnDelta = shortestAngleDeltaDeg(b1, b2);
+      let prevB = b2;
+      let accumDist = haversineMeters(
+        navState.coords[i1][1], navState.coords[i1][0],
+        navState.coords[i2][1], navState.coords[i2][0]
+      );
+
+      for (let k = i2 + 1; k < navState.coords.length && accumDist < 120; k++) {
+        const segD = haversineMeters(
+          navState.coords[k - 1][1], navState.coords[k - 1][0],
+          navState.coords[k][1], navState.coords[k][0]
+        );
+        accumDist += segD;
+        const segB = bearingDeg(
+          navState.coords[k - 1][1], navState.coords[k - 1][0],
+          navState.coords[k][1], navState.coords[k][0]
+        );
+        const delta = shortestAngleDeltaDeg(prevB, segB);
+        if (Math.abs(delta) > Math.abs(turnDelta)) {
+          turnDelta = delta;
+        }
+        prevB = segB;
+      }
+
+      return THREE.MathUtils.clamp(turnDelta, -135, 135);
+    }
+
+    function openNavPlanner() {
+      openSettings();
+      setTimeout(() => {
+        const inp = document.getElementById('nav-dest-input');
+        if (inp) inp.focus();
+      }, 120);
+    }
+
+    function useLiveGPS() {
+      const badge = document.getElementById('nav-status-badge');
+      const fixEl = document.getElementById('dist-left');
+      if (!('geolocation' in navigator)) {
+        if (badge) badge.textContent = 'Geolocation API is not supported by this browser.';
+        if (fixEl) fixEl.textContent = 'NO GPS';
+        return;
+      }
+      if (badge) badge.textContent = 'Acquiring real GPS satellite position…';
+      if (fixEl) fixEl.textContent = 'SCAN';
+      if (navState.gpsWatchId !== null) navigator.geolocation.clearWatch(navState.gpsWatchId);
+
+      navState.gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+
+          if (navState.userLat !== null && navState.userLon !== null) {
+            const movedMeters = haversineMeters(navState.userLat, navState.userLon, lat, lon);
+            if (movedMeters > 0.5) {
+              const computedBearing = bearingDeg(navState.userLat, navState.userLon, lat, lon);
+              roverState.headingDeg = (typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading))
+                ? pos.coords.heading
+                : computedBearing;
+            }
+          } else if (typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading)) {
+            roverState.headingDeg = pos.coords.heading;
+          }
+
+          navState.prevLat = navState.userLat;
+          navState.prevLon = navState.userLon;
+          navState.userLat = lat;
+          navState.userLon = lon;
+          navState.gpsFixAcquired = true;
+
+          if (typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) && pos.coords.speed >= 0) {
+            roverState.speed = pos.coords.speed;
+          } else if (navState.prevLat !== null && pos.timestamp) {
+            roverState.speed = Math.max(0, roverState.speed);
+          }
+
+          if (fixEl) fixEl.textContent = 'LOCK';
+          if (badge) {
+            badge.textContent = `Real GPS Lock: ${lat.toFixed(5)}, ${lon.toFixed(5)} • Speed ${roverState.speed.toFixed(1)} m/s`;
+          }
+
+          if (navState.activeRoute) {
+            syncRouteProgressWithGPS();
+          } else if (navState.destLat !== null) {
+            fetchRealRoadRoute(navState.destLat, navState.destLon, navState.destName);
+          }
+        },
+        (err) => {
+          if (fixEl) fixEl.textContent = 'ERR';
+          if (badge) badge.textContent = `GPS error: ${err.message}`;
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+      );
+    }
+
+    function syncRouteProgressWithGPS() {
+      if (!navState.activeRoute || navState.userLat === null || navState.userLon === null) return;
+
+      const origTurnDeg = computeOriginalRouteTurnDeg();
+      roverState.turnAngleDeg = origTurnDeg;
+      roverState.steering = THREE.MathUtils.clamp(origTurnDeg / 45, -1, 1);
+      navState.turnAngleRad = THREE.MathUtils.degToRad(origTurnDeg);
+
+      if (navState.destLat !== null && navState.destLon !== null) {
+        navState.totalDistMeters = haversineMeters(navState.userLat, navState.userLon, navState.destLat, navState.destLon);
+      }
+
+      if (navState.steps.length > 0 && navState.currentStepIdx < navState.steps.length) {
+        const step = navState.steps[navState.currentStepIdx];
+        const loc = step.maneuver && step.maneuver.location;
+        if (loc && loc.length === 2) {
+          const distToManeuver = haversineMeters(navState.userLat, navState.userLon, loc[1], loc[0]);
+          navState.stepDistMeters = distToManeuver;
+          if (distToManeuver < 25 && navState.currentStepIdx < navState.steps.length - 1) {
+            navState.currentStepIdx++;
+          }
+        }
+      }
+
+      updateNavHUDFromRoute();
+    }
+
+    async function searchAndRoute() {
+      const query = (document.getElementById('nav-dest-input').value || '').trim();
+      const badge = document.getElementById('nav-status-badge');
+      if (!query) return;
+
+      if (navState.userLat === null || navState.userLon === null) {
+        useLiveGPS();
+        if (badge) badge.textContent = 'Waiting for real GPS position before building route…';
+      }
+
+      if (badge) badge.textContent = `Searching "${query}" on map…`;
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        const places = await res.json();
+        if (!places || places.length === 0) {
+          if (badge) badge.textContent = 'Destination not found. Try a nearby landmark or city.';
+          return;
+        }
+        const place = places[0];
+        const destLat = parseFloat(place.lat);
+        const destLon = parseFloat(place.lon);
+        const shortName = place.display_name.split(',').slice(0, 2).join(',');
+
+        if (navState.userLat === null || navState.userLon === null) {
+          navState.destLat = destLat;
+          navState.destLon = destLon;
+          navState.destName = shortName;
+          if (badge) badge.textContent = `Destination saved (${shortName}). Waiting for GPS fix…`;
+          return;
+        }
+
+        await fetchRealRoadRoute(destLat, destLon, shortName);
+      } catch (e) {
+        if (badge) badge.textContent = 'Network error while searching destination.';
+      }
+    }
+
+    async function fetchRealRoadRoute(destLat, destLon, destName) {
+      const badge = document.getElementById('nav-status-badge');
+      navState.destLat = destLat;
+      navState.destLon = destLon;
+      navState.destName = destName;
+
+      if (badge) badge.textContent = `Fetching original map route to ${destName}…`;
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${navState.userLon},${navState.userLat};${destLon},${destLat}?overview=full&geometries=geojson&steps=true`;
+        const res = await fetch(osrmUrl);
+        const data = await res.json();
+        if (!data.routes || !data.routes.length) {
+          if (badge) badge.textContent = 'No driving route found between these coordinates.';
+          return;
+        }
+        const route = data.routes[0];
+        navState.coords = route.geometry.coordinates;
+        navState.steps = route.legs[0].steps || [];
+        navState.currentStepIdx = 0;
+        navState.totalDistMeters = route.distance;
+        navState.totalDurationSec = route.duration;
+        navState.stepDistMeters = navState.steps[0] ? navState.steps[0].distance : route.distance;
+        navState.activeRoute = true;
+
+        syncRouteProgressWithGPS();
+        if (badge) {
+          badge.textContent = `Route Active → ${destName} (${(route.distance / 1000).toFixed(1)} km)`;
+        }
+        closeSettings();
+      } catch (e) {
+        if (badge) badge.textContent = 'Could not fetch original map route.';
+      }
+    }
+
+    function updateNavHUDFromRoute() {
+      const arrowEl = document.getElementById('nav-arrow');
+      const distEl = document.getElementById('nav-dist');
+      const streetEl = document.getElementById('nav-street');
+      const etaEl = document.getElementById('nav-eta');
+      const remKmEl = document.getElementById('nav-rem-km');
+
+      if (!navState.activeRoute || !navState.steps.length) return;
+
+      const step = navState.steps[Math.min(navState.currentStepIdx, navState.steps.length - 1)];
+      const nextStep = navState.steps[Math.min(navState.currentStepIdx + 1, navState.steps.length - 1)];
+      const maneuver = nextStep ? nextStep.maneuver : step.maneuver;
+
+      if (arrowEl) arrowEl.textContent = maneuverToArrow(maneuver.type, maneuver.modifier, roverState.turnAngleDeg);
+      if (distEl) {
+        distEl.textContent = navState.stepDistMeters >= 1000
+          ? (navState.stepDistMeters / 1000).toFixed(1) + ' km'
+          : Math.max(0, Math.round(navState.stepDistMeters)) + ' m';
+      }
+      if (streetEl) {
+        streetEl.textContent = (nextStep && nextStep.name) ? nextStep.name : (step.name || navState.destName);
+      }
+      if (etaEl) {
+        const estSec = roverState.speed > 0.3 ? (navState.totalDistMeters / roverState.speed) : navState.totalDurationSec;
+        etaEl.textContent = Math.max(1, Math.round(estSec / 60)) + ' min';
+      }
+      if (remKmEl) {
+        remKmEl.textContent = (navState.totalDistMeters / 1000).toFixed(1) + ' km';
+      }
+
+      const targetCurve = THREE.MathUtils.clamp(roverState.turnAngleDeg / 45, -1.2, 1.2);
+      navState.roadCurveBias += (targetCurve - navState.roadCurveBias) * 0.14;
+    }
+
+    // Corrected 3D road ribbon curve offset calculation (+ steering curves road right, - steering curves left)
+    function updateForwardNavRoute(steering) {
+      const effectiveCurve = navState.activeRoute ? navState.roadCurveBias : steering;
+
+      const rPos = roadGeo.attributes.position;
+      for (let i = 0; i < rPos.count; i++) {
+        const origX = roadBasePositions[i * 3];
+        const origZ = roadBasePositions[i * 3 + 2];
+        const distAhead = Math.max(0, origZ - 1.5);
+        const curveOffset = -effectiveCurve * (distAhead * distAhead) * 0.014;
+        rPos.setX(i, origX + curveOffset);
+      }
+      rPos.needsUpdate = true;
+
+      const nPos = navRouteGeo.attributes.position;
+      for (let i = 0; i < nPos.count; i++) {
+        const origX = navBasePositions[i * 3];
+        const origZ = navBasePositions[i * 3 + 2];
+        const distAhead = Math.max(0, origZ - 1.5);
+        const curveOffset = -effectiveCurve * (distAhead * distAhead) * 0.014;
+        nPos.setX(i, origX + curveOffset);
+      }
+      nPos.needsUpdate = true;
+    }
+
+    const navCanvas = document.getElementById('nav-minimap-canvas');
+    const navCtx = navCanvas ? navCanvas.getContext('2d') : null;
+    let navScrollOffset = 0;
+
+    function drawNavMiniMap(steering, speed) {
+      if (!navCtx || !navCanvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = navCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      if (navCanvas.width !== Math.round(rect.width * dpr) || navCanvas.height !== Math.round(rect.height * dpr)) {
+        navCanvas.width = Math.round(rect.width * dpr);
+        navCanvas.height = Math.round(rect.height * dpr);
+      }
+
+      const w = navCanvas.width;
+      const h = navCanvas.height;
+      navCtx.save();
+      navCtx.clearRect(0, 0, w, h);
+
+      navCtx.fillStyle = '#141923';
+      navCtx.fillRect(0, 0, w, h);
+
+      navScrollOffset = (navScrollOffset + speed * 0.45) % 44;
+
+      navCtx.strokeStyle = '#232c3d';
+      navCtx.lineWidth = 8 * dpr;
+      for (let y = -44 + navScrollOffset * dpr; y < h + 44; y += 44 * dpr) {
+        navCtx.beginPath();
+        navCtx.moveTo(0, y);
+        navCtx.lineTo(w, y + steering * 12 * dpr);
+        navCtx.stroke();
+      }
+
+      const midX = w * 0.5;
+      const puckY = h * 0.78;
+
+      if (navState.activeRoute && navState.coords.length > 1 && navState.userLat !== null) {
+        const scale = 18000 * dpr;
+        const headRad = -roverState.headingDeg * Math.PI / 180;
+        const cosH = Math.cos(headRad);
+        const sinH = Math.sin(headRad);
+
+        function projectPoint(lon, lat) {
+          const dx = (lon - navState.userLon) * scale;
+          const dy = -(lat - navState.userLat) * scale;
+          const rx = dx * cosH - dy * sinH;
+          const ry = dx * sinH + dy * cosH;
+          return [midX + rx, puckY - ry];
+        }
+
+        navCtx.strokeStyle = '#2a3548';
+        navCtx.lineWidth = 18 * dpr;
+        navCtx.lineCap = 'round';
+        navCtx.lineJoin = 'round';
+        navCtx.beginPath();
+        navState.coords.forEach(([lon, lat], idx) => {
+          const [px, py] = projectPoint(lon, lat);
+          if (idx === 0) navCtx.moveTo(px, py);
+          else navCtx.lineTo(px, py);
+        });
+        navCtx.stroke();
+
+        navCtx.strokeStyle = '#3b82f6';
+        navCtx.lineWidth = 8 * dpr;
+        navCtx.stroke();
+
+        navCtx.strokeStyle = '#93c5fd';
+        navCtx.lineWidth = 2.5 * dpr;
+        navCtx.stroke();
+      }
+
+      navCtx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+      navCtx.beginPath();
+      navCtx.arc(midX, puckY, 13 * dpr, 0, Math.PI * 2);
+      navCtx.fill();
+
+      navCtx.fillStyle = '#ffffff';
+      navCtx.beginPath();
+      navCtx.arc(midX, puckY, 7 * dpr, 0, Math.PI * 2);
+      navCtx.fill();
+
+      navCtx.fillStyle = '#2563eb';
+      navCtx.beginPath();
+      navCtx.moveTo(midX, puckY - 5 * dpr);
+      navCtx.lineTo(midX + 4 * dpr, puckY + 4 * dpr);
+      navCtx.lineTo(midX, puckY + 2 * dpr);
+      navCtx.lineTo(midX - 4 * dpr, puckY + 4 * dpr);
+      navCtx.closePath();
+      navCtx.fill();
+
+      navCtx.restore();
+    }
+
+    function openGoogleMaps() {
+      const originPart = (navState.userLat !== null && navState.userLon !== null)
+        ? `&origin=${navState.userLat},${navState.userLon}`
+        : '';
+      const url = (navState.destLat !== null)
+        ? `https://www.google.com/maps/dir/?api=1${originPart}&destination=${navState.destLat},${navState.destLon}&travelmode=driving`
+        : 'https://www.google.com/maps';
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==========================================
+    // 3. REALISTIC AUTOMOTIVE MICRO-TEXTURES & GLB LOADER
+    // ==========================================
+    const roverGroup = new THREE.Group();
+    scene.add(roverGroup);
+
+    const lightRigGroup = new THREE.Group();
+    roverGroup.add(lightRigGroup);
+
+    let frontBeamLeft, frontBeamRight, rearBeamLeft, rearBeamRight;
+    let frontFlareLeft, frontFlareRight, rearFlareLeft, rearFlareRight;
+    let frontHeadlightSpot;
+    let contactShadowPlane = null;
+    let loadedCarModel = null;
+    let loadedCarSize = new THREE.Vector3(1.5, 1.4, 3.2);
+    let modelIntroAnimation = null;
+    let detectedWheels = [];
+
+    let sensorDisplayRange = 250;
+    let sensorWarningDistance = 120;
+    let sensorDangerDistance = 40;
+    let cameraRadius = 5.8;
+    let cameraAzimuth = 35;
+    let cameraElevation = 20;
+
+    const gltfLoader = new THREE.GLTFLoader();
+
+    function createProceduralDetailMaps() {
+      const paintCanvas = document.createElement('canvas');
+      paintCanvas.width = 256;
+      paintCanvas.height = 256;
+      const pCtx = paintCanvas.getContext('2d');
+      const pImg = pCtx.createImageData(256, 256);
+      for (let i = 0; i < pImg.data.length; i += 4) {
+        const v = 128 + (Math.random() - 0.5) * 26;
+        pImg.data[i] = v;
+        pImg.data[i + 1] = v;
+        pImg.data[i + 2] = v;
+        pImg.data[i + 3] = 255;
+      }
+      pCtx.putImageData(pImg, 0, 0);
+      const paintBump = new THREE.CanvasTexture(paintCanvas);
+      paintBump.wrapS = THREE.RepeatWrapping;
+      paintBump.wrapT = THREE.RepeatWrapping;
+      paintBump.repeat.set(14, 14);
+
+      const rubberCanvas = document.createElement('canvas');
+      rubberCanvas.width = 256;
+      rubberCanvas.height = 256;
+      const rCtx = rubberCanvas.getContext('2d');
+      const rImg = rCtx.createImageData(256, 256);
+      for (let i = 0; i < rImg.data.length; i += 4) {
+        const v = 128 + (Math.random() - 0.5) * 60;
+        rImg.data[i] = v;
+        rImg.data[i + 1] = v;
+        rImg.data[i + 2] = v;
+        rImg.data[i + 3] = 255;
+      }
+      rCtx.putImageData(rImg, 0, 0);
+      const rubberBump = new THREE.CanvasTexture(rubberCanvas);
+      rubberBump.wrapS = THREE.RepeatWrapping;
+      rubberBump.wrapT = THREE.RepeatWrapping;
+      rubberBump.repeat.set(10, 10);
+
+      return { paintBump, rubberBump };
+    }
+
+    const detailMaps = createProceduralDetailMaps();
+
+    function enhanceCarMaterials(carModel) {
+      carModel.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.visible = true;
+        obj.frustumCulled = false;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+
+        const nameLower = (obj.name || '').toLowerCase();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+
+        mats.forEach((m) => {
+          if (!m) return;
+          const matNameLower = (m.name || '').toLowerCase();
+          const combinedName = nameLower + ' ' + matNameLower;
+
+          if (m.map) {
+            m.map.encoding = THREE.sRGBEncoding;
+            m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            m.map.needsUpdate = true;
+          }
+          if (m.emissiveMap) {
+            m.emissiveMap.encoding = THREE.sRGBEncoding;
+            m.emissiveMap.needsUpdate = true;
+          }
+          if (m.roughnessMap) {
+            m.roughnessMap.encoding = THREE.LinearEncoding;
+            m.roughnessMap.needsUpdate = true;
+          }
+          if (m.metalnessMap) {
+            m.metalnessMap.encoding = THREE.LinearEncoding;
+            m.metalnessMap.needsUpdate = true;
+          }
+          if (m.normalMap) {
+            m.normalMap.encoding = THREE.LinearEncoding;
+            m.normalMap.needsUpdate = true;
+          }
+          if (m.aoMap) {
+            m.aoMap.encoding = THREE.LinearEncoding;
+            m.aoMap.needsUpdate = true;
+          }
+
+          if ('envMapIntensity' in m) {
+            m.envMapIntensity = 0.28;
+          }
+
+          const isTireOrTrim = /tire|tyre|wheel_rubber|rubber|trim|plastic|grille|bumper_black/.test(combinedName);
+          const isGlass = /glass|window|windshield|windscreen|headlight_lens/.test(combinedName);
+
+          if (!m.normalMap && !m.bumpMap && m.isMeshStandardMaterial) {
+            if (isTireOrTrim) {
+              m.bumpMap = detailMaps.rubberBump;
+              m.bumpScale = 0.004;
+              if (!m.roughnessMap) m.roughness = Math.max(m.roughness || 0.78, 0.72);
+            } else if (!isGlass) {
+              m.bumpMap = detailMaps.paintBump;
+              m.bumpScale = 0.0012;
+            }
+          }
+
+          if (!m.metalnessMap && typeof m.metalness === 'number' && m.metalness > 0.85 && !m.map) {
+            m.metalness = 0.65;
+          }
+          if (!m.roughnessMap && typeof m.roughness === 'number' && m.roughness < 0.16 && !isGlass) {
+            m.roughness = 0.24;
+          }
+
+          if (m.transparent && m.opacity < 1.0) {
+            m.depthWrite = false;
+          }
+
+          m.side = THREE.DoubleSide;
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    function createGlowFlareTexture(innerHex, outerHex) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      grad.addColorStop(0, innerHex);
+      grad.addColorStop(0.32, outerHex);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createVolumetricBeamTexture(r, g, b) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.58)`);
+      grad.addColorStop(0.25, `rgba(${r}, ${g}, ${b}, 0.30)`);
+      grad.addColorStop(0.7, `rgba(${r}, ${g}, ${b}, 0.08)`);
+      grad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const frontBeamTex = createVolumetricBeamTexture(185, 222, 255);
+    const rearBeamTex = createVolumetricBeamTexture(255, 72, 72);
+    const frontFlareTex = createGlowFlareTexture('rgba(255,255,255,0.95)', 'rgba(147,197,253,0.45)');
+    const rearFlareTex = createGlowFlareTexture('rgba(255,220,220,0.9)', 'rgba(239,68,68,0.45)');
+
+    function createContactShadow(width, depth) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(128, 128, 20, 128, 128, 122);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+      grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.45)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const tex = new THREE.CanvasTexture(c);
+      const geo = new THREE.PlaneGeometry(width * 1.32, depth * 1.24);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.92
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = 0.004;
+      return mesh;
+    }
+
+    function rebuildLightRig() {
+      while (lightRigGroup.children.length) {
+        const child = lightRigGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        lightRigGroup.remove(child);
+      }
+
+      const w = loadedCarSize.x || 1.5;
+      const d = loadedCarSize.z || 3.2;
+
+      const frontBaseRadius = Math.max(0.16, w * 0.16 * lightConfig.frontWidth);
+      const rearBaseRadius = Math.max(0.13, w * 0.13 * lightConfig.rearWidth);
+
+      const frontBeamMat = new THREE.MeshBasicMaterial({
+        map: frontBeamTex,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const rearBeamMat = new THREE.MeshBasicMaterial({
+        map: rearBeamTex,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      function makeDirectionalBeam(length, baseRadius, material, isFront) {
+        const geo = new THREE.CylinderGeometry(0.04, baseRadius, length, 28, 1, true);
+        geo.translate(0, -length / 2, 0);
+        geo.rotateX(isFront ? -Math.PI / 2 : Math.PI / 2);
+        return new THREE.Mesh(geo, material);
+      }
+
+      frontBeamLeft = makeDirectionalBeam(lightConfig.frontLength, frontBaseRadius, frontBeamMat, true);
+      frontBeamRight = makeDirectionalBeam(lightConfig.frontLength, frontBaseRadius, frontBeamMat, true);
+      rearBeamLeft = makeDirectionalBeam(lightConfig.rearLength, rearBaseRadius, rearBeamMat, false);
+      rearBeamRight = makeDirectionalBeam(lightConfig.rearLength, rearBaseRadius, rearBeamMat, false);
+
+      const frontFlareMat = new THREE.SpriteMaterial({
+        map: frontFlareTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const rearFlareMat = new THREE.SpriteMaterial({
+        map: rearFlareTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      frontFlareLeft = new THREE.Sprite(frontFlareMat);
+      frontFlareRight = new THREE.Sprite(frontFlareMat);
+      frontFlareLeft.scale.set(0.36, 0.24, 1);
+      frontFlareRight.scale.set(0.36, 0.24, 1);
+
+      rearFlareLeft = new THREE.Sprite(rearFlareMat);
+      rearFlareRight = new THREE.Sprite(rearFlareMat);
+      rearFlareLeft.scale.set(0.28, 0.22, 1);
+      rearFlareRight.scale.set(0.28, 0.22, 1);
+
+      frontHeadlightSpot = new THREE.SpotLight(0xdbeafe, 1.45, 9.5, Math.PI / 4.2, 0.55, 1.4);
+      frontHeadlightSpot.target.position.set(0, 0.1, d * 0.5 + 3.2);
+
+      lightRigGroup.add(
+        frontBeamLeft, frontBeamRight,
+        rearBeamLeft, rearBeamRight,
+        frontFlareLeft, frontFlareRight,
+        rearFlareLeft, rearFlareRight,
+        frontHeadlightSpot, frontHeadlightSpot.target
+      );
+
+      updateLightTransforms();
+    }
+
+    function updateLightTransforms() {
+      if (!frontBeamLeft) return;
+      const w = loadedCarSize.x || 1.5;
+      const d = loadedCarSize.z || 3.2;
+
+      const frontX = w * 0.31 * lightConfig.frontWidth;
+      const frontZ = d * 0.46;
+      const frontPitchRad = THREE.MathUtils.degToRad(lightConfig.frontPitch);
+
+      frontBeamLeft.position.set(-frontX, lightConfig.frontHeight, frontZ);
+      frontBeamRight.position.set(frontX, lightConfig.frontHeight, frontZ);
+      frontBeamLeft.rotation.x = -frontPitchRad;
+      frontBeamRight.rotation.x = -frontPitchRad;
+
+      frontFlareLeft.position.set(-frontX, lightConfig.frontHeight, frontZ + 0.03);
+      frontFlareRight.position.set(frontX, lightConfig.frontHeight, frontZ + 0.03);
+
+      const rearX = w * 0.33 * lightConfig.rearWidth;
+      const rearZ = -d * 0.47;
+      const rearPitchRad = THREE.MathUtils.degToRad(lightConfig.rearPitch);
+
+      rearBeamLeft.position.set(-rearX, lightConfig.rearHeight, rearZ);
+      rearBeamRight.position.set(rearX, lightConfig.rearHeight, rearZ);
+      rearBeamLeft.rotation.x = rearPitchRad;
+      rearBeamRight.rotation.x = rearPitchRad;
+
+      rearFlareLeft.position.set(-rearX, lightConfig.rearHeight, rearZ - 0.03);
+      rearFlareRight.position.set(rearX, lightConfig.rearHeight, rearZ - 0.03);
+
+      if (frontHeadlightSpot) {
+        frontHeadlightSpot.position.set(0, lightConfig.frontHeight, frontZ);
+        frontHeadlightSpot.target.position.set(0, Math.max(0, lightConfig.frontHeight - 0.45), frontZ + lightConfig.frontLength * 1.4);
+      }
+    }
+
+    function startOpeningAnimation() {
+      if (!loadedCarModel) return;
+      const targetScale = loadedCarModel.userData.baseScale.clone().multiplyScalar(
+        Number(document.getElementById('car-scale').value) / 100
+      );
+      const targetYaw = THREE.MathUtils.degToRad(Number(document.getElementById('car-rotation').value));
+
+      loadedCarModel.scale.copy(targetScale).multiplyScalar(0.18);
+      loadedCarModel.position.y = loadedCarModel.userData.baseY + 0.65;
+      loadedCarModel.rotation.y = targetYaw - 0.55;
+
+      lightRigGroup.visible = false;
+
+      modelIntroAnimation = {
+        start: performance.now(),
+        duration: 1450,
+        targetScale,
+        targetY: loadedCarModel.userData.baseY,
+        targetYaw
+      };
+
+      const loading = document.getElementById('model-loading');
+      loading.classList.add('show');
+      document.getElementById('model-loading-text').textContent = 'Initializing Wagon R • Calibration Sequence…';
+    }
+
+    function replayOpeningAnimation() {
+      closeSettings();
+      startOpeningAnimation();
+    }
+
+    function showCarModel(gltf) {
+      const toRemove = roverGroup.children.filter(c => c !== lightRigGroup);
+      toRemove.forEach(c => roverGroup.remove(c));
+
+      const carModel = gltf.scene;
+      enhanceCarMaterials(carModel);
+
+      roverGroup.add(carModel);
+      carModel.updateMatrixWorld(true);
+      let bounds = new THREE.Box3().setFromObject(carModel);
+      if (bounds.isEmpty()) throw new Error('The GLB contains no visible mesh geometry.');
+
+      const size = bounds.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      if (!Number.isFinite(maxDim) || maxDim <= 0) throw new Error('Invalid model dimensions.');
+
+      carModel.scale.multiplyScalar(3.2 / maxDim);
+      loadedCarModel = carModel;
+      carModel.userData.baseScale = carModel.scale.clone();
+
+      carModel.updateMatrixWorld(true);
+      bounds = new THREE.Box3().setFromObject(carModel);
+      const center = bounds.getCenter(new THREE.Vector3());
+      carModel.position.x -= center.x;
+      carModel.position.z -= center.z;
+      carModel.position.y -= bounds.min.y;
+      carModel.userData.baseY = carModel.position.y;
+      carModel.updateMatrixWorld(true);
+
+      const fittedBounds = new THREE.Box3().setFromObject(carModel);
+      const fittedSize = fittedBounds.getSize(new THREE.Vector3());
+      loadedCarSize.copy(fittedSize);
+      const fittedCenter = fittedBounds.getCenter(new THREE.Vector3());
+
+      lightConfig.frontHeight = Number((fittedSize.y * 0.46).toFixed(2));
+      lightConfig.rearHeight = Number((fittedSize.y * 0.54).toFixed(2));
+      const fHeightEl = document.getElementById('front-light-height');
+      const rHeightEl = document.getElementById('rear-light-height');
+      if (fHeightEl) {
+        fHeightEl.value = lightConfig.frontHeight;
+        document.getElementById('front-light-height-val').textContent = lightConfig.frontHeight.toFixed(2) + ' m';
+      }
+      if (rHeightEl) {
+        rHeightEl.value = lightConfig.rearHeight;
+        document.getElementById('rear-light-height-val').textContent = lightConfig.rearHeight.toFixed(2) + ' m';
+      }
+
+      contactShadowPlane = createContactShadow(fittedSize.x, fittedSize.z);
+      roverGroup.add(contactShadowPlane);
+
+      controls.target.copy(fittedCenter);
+      cameraRadius = 5.8;
+      cameraAzimuth = 35;
+      cameraElevation = 20;
+      applyCameraSettings();
+      fittedDefaultCameraPosition.copy(camera.position);
+      fittedDefaultTarget.copy(controls.target);
+
+      rebuildLightRig();
+      startOpeningAnimation();
+      setupVehicleWheels(carModel, fittedBounds);
+
+      document.getElementById('conn-text').textContent = 'REAL GPS';
+      document.getElementById('status-text').textContent = 'Wagon R • Real GPS & Route Mode';
+    }
+
+    function setupVehicleWheels(carModel, vehicleBounds) {
+      detectedWheels = [];
+      const vSize = vehicleBounds.getSize(new THREE.Vector3());
+      const vCenter = vehicleBounds.getCenter(new THREE.Vector3());
+      const groundY = vehicleBounds.min.y;
+
+      const candidateSet = new Set();
+
+      carModel.traverse((obj) => {
+        const name = (obj.name || '').toLowerCase();
+        if (/(wheel|tyre|tire|rim|alloy)/.test(name) && !/(steering|well|arch|fender|cover_body)/.test(name)) {
+          const box = new THREE.Box3().setFromObject(obj);
+          const bSize = box.getSize(new THREE.Vector3());
+          if (!box.isEmpty() && bSize.y > vSize.y * 0.18 && bSize.y < vSize.y * 0.65 && bSize.x < vSize.x * 0.45) {
+            candidateSet.add(obj);
+          }
+        }
+      });
+
+      let wheelObjects = Array.from(candidateSet).filter((obj) => {
+        let p = obj.parent;
+        while (p && p !== carModel) {
+          if (candidateSet.has(p)) return false;
+          p = p.parent;
+        }
+        return true;
+      });
+
+      if (wheelObjects.length < 4) {
+        wheelObjects = [];
+        carModel.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const box = new THREE.Box3().setFromObject(obj);
+          const bSize = box.getSize(new THREE.Vector3());
+          const bCenter = box.getCenter(new THREE.Vector3());
+          const nearGround = (box.min.y - groundY) < vSize.y * 0.14;
+          const wheelSized = bSize.y > vSize.y * 0.22 && bSize.y < vSize.y * 0.58 &&
+                             bSize.z > vSize.z * 0.12 && bSize.z < vSize.z * 0.35 &&
+                             bSize.x < vSize.x * 0.38;
+          const atSide = Math.abs(bCenter.x - vCenter.x) > vSize.x * 0.24;
+          const atFrontOrRear = Math.abs(bCenter.z - vCenter.z) > vSize.z * 0.18;
+          if (nearGround && wheelSized && atSide && atFrontOrRear) {
+            wheelObjects.push(obj);
+          }
+        });
+      }
+
+      carModel.updateMatrixWorld(true);
+      wheelObjects.forEach((wheelObj) => {
+        const parent = wheelObj.parent;
+        if (!parent) return;
+
+        const worldBox = new THREE.Box3().setFromObject(wheelObj);
+        const worldCenter = worldBox.getCenter(new THREE.Vector3());
+        const worldSize = worldBox.getSize(new THREE.Vector3());
+        const localCenter = parent.worldToLocal(worldCenter.clone());
+
+        const isFront = worldCenter.z > vCenter.z;
+
+        const steerPivot = new THREE.Group();
+        steerPivot.position.copy(localCenter);
+
+        const spinPivot = new THREE.Group();
+        steerPivot.add(spinPivot);
+
+        parent.add(steerPivot);
+        spinPivot.attach(wheelObj);
+
+        detectedWheels.push({
+          steerPivot,
+          spinPivot,
+          radius: Math.max(0.22, worldSize.y * 0.5),
+          isFront
+        });
+      });
+    }
+
+    function loadCarFile(file) {
+      if (!file) return;
+      if (!/\.(glb|gltf)$/i.test(file.name)) {
+        document.getElementById('conn-text').textContent = 'WRONG FILE';
+        document.getElementById('status-text').textContent = 'Please select a .GLB or .GLTF file';
+        return;
+      }
+      document.getElementById('conn-text').textContent = 'LOADING MODEL';
+      document.getElementById('status-text').textContent = 'Loading ' + file.name + '…';
+
+      const objectUrl = URL.createObjectURL(file);
+      gltfLoader.load(objectUrl, (gltf) => {
+        try {
+          showCarModel(gltf);
+        } catch (error) {
+          console.error('Could not display GLB model:', error);
+          document.getElementById('conn-text').textContent = 'MODEL ERROR';
+          document.getElementById('status-text').textContent = 'Model loaded but could not be displayed';
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      }, (event) => {
+        if (event.total) {
+          const percent = Math.round(event.loaded / event.total * 100);
+          document.getElementById('status-text').textContent = 'Loading Wagon R… ' + percent + '%';
+        }
+      }, (error) => {
+        console.error('GLB loading failed:', error);
+        document.getElementById('conn-text').textContent = 'MODEL ERROR';
+        document.getElementById('status-text').textContent = 'GLB failed to load.';
+        URL.revokeObjectURL(objectUrl);
+      });
+    }
+
+    document.getElementById('settings-model-file').addEventListener('change', (event) => loadCarFile(event.target.files[0]));
+
+    gltfLoader.load('./wagon_r.glb', showCarModel, undefined, () => {
+      document.getElementById('conn-text').textContent = 'REAL GPS';
+      document.getElementById('status-text').textContent = 'Open ⚙ Settings → Choose Wagon R GLB';
+      rebuildLightRig();
+    });
+
+    // ==========================================
+    // 4. TURN PATH & ROUTE PROXIMITY ARCS
+    // ==========================================
+    const pathGeo = new THREE.PlaneGeometry(0.95, 4.2, 10, 20);
+    pathGeo.rotateX(-Math.PI / 2);
+    pathGeo.translate(0, 0.015, -3.7);
+    const pathMat = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      transparent: true,
+      opacity: 0.25,
+      side: THREE.DoubleSide
+    });
+    const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+    scene.add(pathMesh);
+
+    function createSensorArc(angleOffset, arcSpan) {
+      const group = new THREE.Group();
+      group.rotation.y = angleOffset;
+
+      const innerGeo = new THREE.RingGeometry(1.15, 1.23, 32, 1, -arcSpan / 2, arcSpan);
+      innerGeo.rotateX(-Math.PI / 2);
+      innerGeo.rotateY(Math.PI / 2);
+
+      const outerGeo = new THREE.RingGeometry(1.32, 1.37, 32, 1, -arcSpan / 2, arcSpan);
+      outerGeo.rotateX(-Math.PI / 2);
+      outerGeo.rotateY(Math.PI / 2);
+
+      const mat1 = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+      const mat2 = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.4, side: THREE.DoubleSide });
+
+      const mesh1 = new THREE.Mesh(innerGeo, mat1);
+      const mesh2 = new THREE.Mesh(outerGeo, mat2);
+      mesh1.position.y = 0.025;
+      mesh2.position.y = 0.025;
+
+      group.add(mesh1, mesh2);
+      scene.add(group);
+      return { group, mesh1, mesh2, mat1, mat2 };
+    }
+
+    const arcs = {
+      front: createSensorArc(0, Math.PI / 2.4),
+      left: createSensorArc(-Math.PI / 2, Math.PI / 3),
+      right: createSensorArc(Math.PI / 2, Math.PI / 3),
+      rear: createSensorArc(Math.PI, Math.PI / 2.4)
+    };
+
+    function updateTurnArcsFromRoute() {
+      const showArcs = document.getElementById('show-sensors').checked && navState.activeRoute;
+      Object.values(arcs).forEach(a => { a.group.visible = false; });
+      if (!showArcs) return;
+
+      const distToTurn = navState.stepDistMeters;
+      if (distToTurn > sensorDisplayRange) return;
+
+      let hexColor = 0x60a5fa;
+      if (distToTurn < sensorDangerDistance) hexColor = 0xef4444;
+      else if (distToTurn < sensorWarningDistance) hexColor = 0xf59e0b;
+
+      const activeArc = roverState.turnAngleDeg < -8 ? arcs.left : (roverState.turnAngleDeg > 8 ? arcs.right : arcs.front);
+      activeArc.group.visible = true;
+      activeArc.mat1.color.setHex(hexColor);
+      activeArc.mat2.color.setHex(hexColor);
+    }
+
+    function updatePathCurve(steering) {
+      const pos = pathGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i);
+        const dist = Math.abs(z + 1.6);
+        const origX = (i % 11 === 0) ? -0.475 : ((pos.getX(i) > 0) ? 0.475 : -0.475);
+        const curveOffset = -steering * (dist * dist) * 0.12;
+        pos.setX(i, origX + curveOffset);
+      }
+      pos.needsUpdate = true;
+    }
+
+    // ==========================================
+    // 5. UI, CAMERA LOCKS & SETTINGS CONTROLS
+    // ==========================================
+    function updateUI() {
+      document.getElementById('speed-val').textContent = roverState.speed.toFixed(1);
+      document.getElementById('dist-front').textContent = Math.round(roverState.headingDeg) + '°';
+      document.getElementById('dist-rear').textContent = (roverState.turnAngleDeg >= 0 ? '+' : '') + Math.round(roverState.turnAngleDeg) + '°';
+      document.getElementById('dist-right').textContent = navState.activeRoute
+        ? `${Math.min(navState.currentStepIdx + 1, navState.steps.length)}/${navState.steps.length}`
+        : '0/0';
+
+      const statusText = document.getElementById('status-text');
+      if (roverState.mode === 'PARK') {
+        statusText.textContent = 'Parked • GPS Tracking Active';
+      } else if (navState.activeRoute) {
+        const dirWord = roverState.turnAngleDeg > 8 ? `Right Turn (+${Math.round(roverState.turnAngleDeg)}°)`
+          : (roverState.turnAngleDeg < -8 ? `Left Turn (${Math.round(roverState.turnAngleDeg)}°)` : 'Straight Route');
+        statusText.textContent = `Route: ${navState.destName} • ${dirWord}`;
+      } else if (navState.gpsFixAcquired) {
+        statusText.textContent = `Real GPS Active • Heading ${Math.round(roverState.headingDeg)}°`;
+      }
+
+      updateTurnArcsFromRoute();
+    }
+
+    function openSettings() { document.getElementById('settings-overlay').classList.add('open'); }
+    function closeSettings() { document.getElementById('settings-overlay').classList.remove('open'); }
+
+    function applyCameraSettings() {
+      const target = controls.target;
+      const az = THREE.MathUtils.degToRad(cameraAzimuth);
+      const el = THREE.MathUtils.degToRad(cameraElevation);
+      camera.position.set(
+        target.x + cameraRadius * Math.cos(el) * Math.sin(az),
+        target.y + cameraRadius * Math.sin(el),
+        target.z + cameraRadius * Math.cos(el) * Math.cos(az)
+      );
+      controls.update();
+    }
+
+    function syncZoomLockUI() {
+      controls.enableZoom = !zoomLocked;
+      const lockBtn = document.getElementById('zoom-lock-btn');
+      const zoomInBtn = document.getElementById('zoom-in-btn');
+      const zoomOutBtn = document.getElementById('zoom-out-btn');
+
+      lockBtn.classList.toggle('locked', zoomLocked);
+      lockBtn.classList.toggle('active-free', !zoomLocked);
+      lockBtn.textContent = zoomLocked ? '🔒 Zoom: LOCKED' : '🔍 Zoom: FREE';
+      zoomInBtn.disabled = zoomLocked;
+      zoomOutBtn.disabled = zoomLocked;
+    }
+
+    function toggleZoomLock() {
+      zoomLocked = !zoomLocked;
+      syncZoomLockUI();
+    }
+
+    function toggleRotationLock() {
+      rotationLocked = !rotationLocked;
+      controls.enableRotate = !rotationLocked;
+      const btn = document.getElementById('rotation-lock-btn');
+      btn.classList.toggle('locked', rotationLocked);
+      btn.classList.toggle('active-free', !rotationLocked);
+      btn.textContent = rotationLocked ? '🔒 Rotate: LOCKED' : '⟳ 360° Rotate: ON';
+    }
+
+    function zoomView(delta) {
+      if (zoomLocked) return;
+      cameraRadius = THREE.MathUtils.clamp(cameraRadius - delta, controls.minDistance, controls.maxDistance);
+      document.getElementById('cam-zoom').value = cameraRadius;
+      document.getElementById('cam-zoom-val').textContent = cameraRadius.toFixed(1);
+      applyCameraSettings();
+    }
+
+    function bindRange(id, outputId, formatter, callback) {
+      const el = document.getElementById(id);
+      const out = document.getElementById(outputId);
+      const update = () => {
+        out.textContent = formatter(Number(el.value));
+        callback(Number(el.value));
+      };
+      el.addEventListener('input', update);
+      update();
+    }
+
+    bindRange('cam-zoom', 'cam-zoom-val', v => v.toFixed(1), v => { cameraRadius = v; applyCameraSettings(); });
+    bindRange('cam-angle', 'cam-angle-val', v => Math.round(v) + '°', v => { cameraAzimuth = v; applyCameraSettings(); });
+    bindRange('cam-height', 'cam-height-val', v => Math.round(v) + '°', v => { cameraElevation = v; applyCameraSettings(); });
+
+    bindRange('sensor-range', 'sensor-range-val', v => Math.round(v) + ' m', v => { sensorDisplayRange = v; });
+    bindRange('sensor-warning', 'sensor-warning-val', v => Math.round(v) + ' m', v => { sensorWarningDistance = v; });
+    bindRange('sensor-danger', 'sensor-danger-val', v => Math.round(v) + ' m', v => { sensorDangerDistance = v; });
+
+    bindRange('car-scale', 'car-scale-val', v => Math.round(v) + '%', v => {
+      if (loadedCarModel && loadedCarModel.userData.baseScale) {
+        loadedCarModel.scale.copy(loadedCarModel.userData.baseScale).multiplyScalar(v / 100);
+      }
+    });
+    bindRange('car-rotation', 'car-rotation-val', v => Math.round(v) + '°', v => {
+      if (loadedCarModel) {
+        loadedCarModel.rotation.y = THREE.MathUtils.degToRad(v);
+      }
+    });
+
+    bindRange('front-light-height', 'front-light-height-val', v => v.toFixed(2) + ' m', v => {
+      lightConfig.frontHeight = v;
+      updateLightTransforms();
+    });
+    bindRange('front-light-width', 'front-light-width-val', v => Math.round(v) + '%', v => {
+      lightConfig.frontWidth = v / 100;
+      rebuildLightRig();
+    });
+    bindRange('front-light-length', 'front-light-length-val', v => v.toFixed(1) + ' m', v => {
+      lightConfig.frontLength = v;
+      rebuildLightRig();
+    });
+    bindRange('front-light-pitch', 'front-light-pitch-val', v => Math.round(v) + '°', v => {
+      lightConfig.frontPitch = v;
+      updateLightTransforms();
+    });
+
+    bindRange('rear-light-height', 'rear-light-height-val', v => v.toFixed(2) + ' m', v => {
+      lightConfig.rearHeight = v;
+      updateLightTransforms();
+    });
+    bindRange('rear-light-width', 'rear-light-width-val', v => Math.round(v) + '%', v => {
+      lightConfig.rearWidth = v / 100;
+      rebuildLightRig();
+    });
+    bindRange('rear-light-length', 'rear-light-length-val', v => v.toFixed(1) + ' m', v => {
+      lightConfig.rearLength = v;
+      rebuildLightRig();
+    });
+    bindRange('rear-light-pitch', 'rear-light-pitch-val', v => Math.round(v) + '°', v => {
+      lightConfig.rearPitch = v;
+      updateLightTransforms();
+    });
+
+    function resetSettings() {
+      const defaultFrontH = loadedCarModel ? Number((loadedCarSize.y * 0.46).toFixed(2)) : 0.68;
+      const defaultRearH = loadedCarModel ? Number((loadedCarSize.y * 0.54).toFixed(2)) : 0.76;
+
+      const defaults = {
+        'cam-zoom': 5.8,
+        'cam-angle': 35,
+        'cam-height': 20,
+        'sensor-range': 250,
+        'sensor-warning': 120,
+        'sensor-danger': 40,
+        'car-scale': 100,
+        'car-rotation': 0,
+        'front-light-height': defaultFrontH,
+        'front-light-width': 100,
+        'front-light-length': 2.4,
+        'front-light-pitch': -6,
+        'rear-light-height': defaultRearH,
+        'rear-light-width': 100,
+        'rear-light-length': 1.6,
+        'rear-light-pitch': -4
+      };
+
+      Object.entries(defaults).forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        el.value = v;
+        el.dispatchEvent(new Event('input'));
+      });
+
+      ['show-road', 'show-nav-map', 'show-grid', 'show-path', 'show-sensors', 'show-lights'].forEach(id => {
+        const cb = document.getElementById(id);
+        if (cb) cb.checked = true;
+      });
+
+      rebuildLightRig();
+      zoomLocked = true;
+      syncZoomLockUI();
+      if (rotationLocked) toggleRotationLock();
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
+
+    function setMode(mode) {
+      roverState.mode = mode;
+      ['P', 'M', 'A', 'R'].forEach(k => document.getElementById('mode-' + k).className = '');
+      if (mode === 'PARK') document.getElementById('mode-P').className = 'active';
+      if (mode === 'MANUAL') document.getElementById('mode-M').className = 'active';
+      if (mode === 'AUTO') document.getElementById('mode-A').className = 'active-auto';
+      if (mode === 'RTH') document.getElementById('mode-R').className = 'active';
+      if (mode === 'PARK') roverState.speed = 0;
+    }
+
+    function toggleSim() {
+      simActive = !simActive;
+      const btn = document.getElementById('sim-btn');
+      btn.textContent = simActive ? 'Simulation: ON' : 'Simulation: OFF';
+      btn.classList.toggle('active', simActive);
+    }
+
+    function toggleHeadlights() {
+      headlightsOn = !headlightsOn;
+      document.getElementById('lights-btn').classList.toggle('active', headlightsOn);
+    }
+
+    function resetCamera() {
+      cameraRadius = 5.8;
+      cameraAzimuth = 35;
+      cameraElevation = 20;
+      document.getElementById('cam-zoom').value = 5.8;
+      document.getElementById('cam-zoom-val').textContent = '5.8';
+      document.getElementById('cam-angle').value = 35;
+      document.getElementById('cam-angle-val').textContent = '35°';
+      document.getElementById('cam-height').value = 20;
+      document.getElementById('cam-height-val').textContent = '20°';
+      controls.target.copy(fittedDefaultTarget);
+      applyCameraSettings();
+      zoomLocked = true;
+      syncZoomLockUI();
+    }
+
+    function triggerEstop() {
+      simActive = false;
+      navState.activeRoute = false;
+      const btn = document.getElementById('sim-btn');
+      if (btn) {
+        btn.textContent = 'Simulation: OFF';
+        btn.classList.remove('active');
+      }
+      setMode('PARK');
+      roverState.speed = 0;
+      roverState.steering = 0;
+      roverState.turnAngleDeg = 0;
+      document.getElementById('status-text').textContent = 'EMERGENCY STOP TRIGGERED';
+      document.getElementById('status-text').style.color = '#ef4444';
+    }
+
+    syncZoomLockUI();
+    useLiveGPS();
+
+    // ==========================================
+    // 6. MAIN ANIMATION LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      const effectiveSpeed = (roverState.mode === 'PARK') ? 0 : roverState.speed;
+
+      if (effectiveSpeed > 0.05) {
+        const moveStep = effectiveSpeed * dt * 2.5;
+        gridHelper.position.z = (gridHelper.position.z - moveStep * 0.4) % 1;
+        roadTex.offset.y -= moveStep * 0.28;
+        navRouteTex.offset.y += moveStep * 0.42;
+
+        if (detectedWheels.length > 0) {
+          detectedWheels.forEach((w) => {
+            w.spinPivot.rotation.x += (effectiveSpeed * dt) / w.radius;
+            if (w.isFront) {
+              w.steerPivot.rotation.y = THREE.MathUtils.clamp(
+                THREE.MathUtils.degToRad(roverState.turnAngleDeg * 0.45),
+                -0.55,
+                0.55
+              );
+            }
+          });
+        }
+      } else if (detectedWheels.length > 0) {
+        detectedWheels.forEach((w) => {
+          if (w.isFront) {
+            w.steerPivot.rotation.y = THREE.MathUtils.clamp(
+              THREE.MathUtils.degToRad(roverState.turnAngleDeg * 0.45),
+              -0.55,
+              0.55
+            );
+          }
+        });
+      }
+
+      updatePathCurve(roverState.steering);
+      updateForwardNavRoute(roverState.steering);
+      drawNavMiniMap(roverState.steering, effectiveSpeed);
+
+      pathMesh.visible = document.getElementById('show-path').checked;
+      gridHelper.visible = document.getElementById('show-grid').checked;
+      roadGroup.visible = document.getElementById('show-road').checked;
+      document.getElementById('nav-card').classList.toggle('hidden', !document.getElementById('show-nav-map').checked);
+
+      const lightsOn = headlightsOn && document.getElementById('show-lights').checked && !modelIntroAnimation;
+      lightRigGroup.visible = lightsOn;
+      if (frontHeadlightSpot) {
+        frontHeadlightSpot.visible = lightsOn;
+      }
+
+      if (modelIntroAnimation && loadedCarModel) {
+        const elapsed = performance.now() - modelIntroAnimation.start;
+        const p = Math.min(1, elapsed / modelIntroAnimation.duration);
+        const eased = 1 - Math.pow(1 - p, 4);
+
+        loadedCarModel.scale.copy(modelIntroAnimation.targetScale).multiplyScalar(0.18 + 0.82 * eased);
+        loadedCarModel.position.y = modelIntroAnimation.targetY + (1 - eased) * 0.65;
+        loadedCarModel.rotation.y = modelIntroAnimation.targetYaw - (1 - eased) * 0.55;
+
+        if (p >= 1) {
+          loadedCarModel.scale.copy(modelIntroAnimation.targetScale);
+          loadedCarModel.position.y = modelIntroAnimation.targetY;
+          loadedCarModel.rotation.y = modelIntroAnimation.targetYaw;
+          modelIntroAnimation = null;
+          document.getElementById('model-loading').classList.remove('show');
+        }
+      }
+
+      updateUI();
+
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
